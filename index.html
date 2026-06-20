@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Glasgow Stock & Spirits Exchange</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111a2b;
+      --card: #0f1726;
+      --text: #e6edf6;
+      --muted: #9fb1c9;
+      --up: #20c997;
+      --down: #ff6b6b;
+      --accent: #5b8cff;
+      --grid: #19243a;
+      --yellow: #ffd166;
+    }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: radial-gradient(1000px 600px at 20% -10%, #15213a 0%, #0b1220 40%), var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 24px 16px;
+      border-bottom: 1px solid #14203a;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0)) ,
+        repeating-linear-gradient(90deg, transparent 0 48px, rgba(255,255,255,0.02) 48px 49px),
+        var(--panel);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    h1 { margin: 0 0 4px 0; font-size: 26px; letter-spacing: 0.2px; }
+    .sub { color: var(--muted); font-size: 14px }
+    .ticker {
+      margin-top: 12px; padding: 8px 12px; background: #0d1526; border: 1px solid #162341; border-radius: 10px;
+      display: flex; gap: 16px; overflow-x: auto; white-space: nowrap; scrollbar-width: thin;
+    }
+    .tick {
+      display: inline-flex; align-items: center; gap: 8px; padding-right: 8px; border-right: 1px dashed #1c2b4d;
+      font-variant-numeric: tabular-nums; color: var(--muted);
+    }
+    .tick:last-child { border-right: 0; }
+    main { padding: 16px 0 80px; }
+    .grid {
+      display: grid; gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0)), var(--card);
+      border: 1px solid #162341; border-radius: 14px; padding: 16px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.25);
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .name { font-weight: 700; letter-spacing: 0.2px }
+    .tagline { color: var(--muted); font-size: 13px; margin-top: 4px; min-height: 34px }
+    .meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 13px }
+    .badge { padding: 2px 8px; border-radius: 999px; border: 1px solid #2a3d68; background: #0e1830; color: var(--yellow); font-weight: 700; font-size: 12px }
+    .price { font-size: 22px; font-variant-numeric: tabular-nums; }
+    .delta.up { color: var(--up) }
+    .delta.down { color: var(--down) }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px }
+    button {
+      padding: 10px 12px; border-radius: 10px; border: 1px solid #24365e; background: #102041; color: var(--text);
+      cursor: pointer; font-weight: 700; letter-spacing: 0.3px;
+    }
+    button:hover { filter: brightness(1.1) }
+    .sell { background: #2b1430; border-color: #53224f }
+    .buy { background: #0e2d26; border-color: #1c6b55 }
+    .footer {
+      position: fixed; bottom: 0; left: 0; right: 0; background: rgba(10,16,28,0.8); backdrop-filter: blur(8px);
+      border-top: 1px solid #162341; padding: 8px 16px; display: flex; justify-content: center; gap: 16px; color: var(--muted); font-size: 13px
+    }
+    .legend { display: flex; gap: 14px; }
+    .dot { width: 10px; height: 10px; border-radius: 50% }
+    .dot.up { background: var(--up) } .dot.down { background: var(--down) }
+    .fine { color: var(--muted); font-size: 12px; margin-top: 16px }
+    a { color: var(--accent); text-decoration: none }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Glasgow Stock & Spirits Exchange</h1>
+      <div class="sub">Prices move with demand. Buy the dip, sip the rip.</div>
+      <div class="ticker" id="ticker"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="grid" id="menu"></section>
+    <div class="fine">
+      Pricing engine is for demo. Typical range £6–£14. Circuit breaker ±25% from base.
+      Service note: Staff may pause trading during peak hours.
+    </div>
+  </main>
+
+  <div class="footer">
+    <div class="legend"><span class="dot up"></span> Trending up</div>
+    <div class="legend"><span class="dot down"></span> Trending down</div>
+    <div>Exchange opens 5pm–close</div>
+  </div>
+
+  <script>
+    // Menu universe
+    const DRINKS = [
+      {
+        id: "gse_01",
+        name: "Bull Market Martini",
+        base: 10.0,
+        desc: "Gin, dry vermouth, lemon oil. Clean, confident, upward bias.",
+        tags: ["boozy","classic"],
+        abv: "24%"
+      },
+      {
+        id: "gse_02",
+        name: "Short Squeeze Spritz",
+        base: 9.0,
+        desc: "Aperitivo, grapefruit, prosecco, soda. Effervescent pressure.",
+        tags: ["spritz","citrus"],
+        abv: "11%"
+      },
+      {
+        id: "gse_03",
+        name: "Limit Order Lime",
+        base: 8.5,
+        desc: "Tequila, lime, agave, saline. Executed at your best price.",
+        tags: ["margarita-ish","zesty"],
+        abv: "16%"
+      },
+      {
+        id: "gse_04",
+        name: "Liquidity Highball",
+        base: 8.0,
+        desc: "Japanese whisky, soda, yuzu bitters. Thin spread, long finish.",
+        tags: ["highball","light"],
+        abv: "10%"
+      },
+      {
+        id: "gse_05",
+        name: "Circuit Breaker Cooler",
+        base: 8.5,
+        desc: "Rum, mint, lime, ginger beer. Volatility managed.",
+        tags: ["refreshing","spicy"],
+        abv: "12%"
+      },
+      {
+        id: "gse_06",
+        name: "Bear Trap Old Fashioned",
+        base: 11.0,
+        desc: "Bourbon, bitters, demerara, orange. Watch your step.",
+        tags: ["stirred","rich"],
+        abv: "28%"
+      },
+      {
+        id: "gse_07",
+        name: "Blue Chip Bramble",
+        base: 9.5,
+        desc: "Gin, blackberry, lemon, cassis. Solid fundamentals.",
+        tags: ["fruity","balanced"],
+        abv: "14%"
+      },
+      {
+        id: "gse_08",
+        name: "Portfolio Diversifier",
+        base: 9.0,
+        desc: "Vodka, passionfruit, vanilla, lime, cava on the side.",
+        tags: ["tropical","crowd-pleaser"],
+        abv: "15%"
+      },
+      {
+        id: "gse_09",
+        name: "ETF Espresso",
+        base: 10.5,
+        desc: "Vodka, coffee liqueur, espresso, saline. Broad exposure.",
+        tags: ["coffee","velvety"],
+        abv: "18%"
+      },
+      {
+        id: "gse_10",
+        name: "Hedge Fund High-Tea",
+        base: 9.5,
+        desc: "Gin, Earl Grey, bergamot, honey, lemon. Quiet conviction.",
+        tags: ["aromatic","citrus"],
+        abv: "13%"
+      }
+    ];
+
+    // Pricing config
+    const MAX_SWING = 0.25;     // ±25% from base
+    const TICK_SIZE = 0.25;     // nearest 25p
+    const FRICTION = 0.995;     // cools momentum over time
+    const DRIFT = 0.002;        // tiny drift to keep movement
+    const IMPACT = 0.04;        // per buy/sell tap
+
+    // State
+    const state = DRINKS.map(d => ({
+      id: d.id,
+      price: d.base,
+      momentum: 0,
+      lastDelta: 0
+    }));
+
+    function clampPrice(p, base) {
+      const min = base * (1 - MAX_SWING);
+      const max = base * (1 + MAX_SWING);
+      return Math.max(min, Math.min(max, p));
+    }
+
+    function roundTick(p) {
+      return Math.round(p / TICK_SIZE) * TICK_SIZE;
+    }
+
+    function fmtCurrency(p) {
+      return "£" + p.toFixed(2);
+    }
+
+    // UI
+    const menuEl = document.getElementById("menu");
+    const tickerEl = document.getElementById("ticker");
+
+    function renderCards() {
+      menuEl.innerHTML = "";
+      DRINKS.forEach((d, i) => {
+        const s = state[i];
+        const deltaCls = s.lastDelta >= 0 ? "up" : "down";
+        const deltaSym = s.lastDelta >= 0 ? "▲" : "▼";
+        const deltaPct = (Math.abs(s.lastDelta) / d.base) * 100;
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        card.innerHTML = `
+          <div class="row">
+            <div>
+              <div class="name">${d.name}</div>
+              <div class="tagline">${d.desc}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="price">${fmtCurrency(s.price)}</div>
+              <div class="delta ${deltaCls}" aria-live="polite">${deltaSym} ${deltaPct.toFixed(1)}%</div>
+            </div>
+          </div>
+          <div class="meta">
+            <span class="badge">${d.tags.join(" • ")}</span>
+            <span>ABV ${d.abv}</span>
+            <span>Base ${fmtCurrency(d.base)}</span>
+          </div>
+          <div class="controls">
+            <button class="sell" data-id="${d.id}">Sell</button>
+            <button class="buy" data-id="${d.id}">Buy</button>
+          </div>
+        `;
+        menuEl.appendChild(card);
+      });
+
+      // Wire buttons
+      menuEl.querySelectorAll("button.buy").forEach(btn => {
+        btn.addEventListener("click", () => trade(btn.dataset.id, +1));
+      });
+      menuEl.querySelectorAll("button.sell").forEach(btn => {
+        btn.addEventListener("click", () => trade(btn.dataset.id, -1));
+      });
+    }
+
+    function renderTicker() {
+      tickerEl.innerHTML = "";
+      DRINKS.forEach((d, i) => {
+        const s = state[i];
+        const change = ((s.price - d.base) / d.base) * 100;
+        const el = document.createElement("div");
+        el.className = "tick";
+        el.innerHTML = `<strong>${d.name.replace(/ .*/,'')}</strong>
+                        <span class="${change>=0?'delta up':'delta down'}">
+                          ${change>=0?'▲':'▼'} ${change.toFixed(1)}%
+                        </span>
+                        <span>${fmtCurrency(s.price)}</span>`;
+        tickerEl.appendChild(el);
+      });
+    }
+
+    function trade(id, dir) {
+      const i = DRINKS.findIndex(d => d.id === id);
+      if (i < 0) return;
+      const d = DRINKS[i];
+      const s = state[i];
+
+      // Impact model: momentum nudge + immediate price move
+      s.momentum += IMPACT * dir;
+      const before = s.price;
+      let p = s.price * (1 + IMPACT * dir);
+      p = clampPrice(p, d.base);
+      p = roundTick(p);
+      s.price = p;
+      s.lastDelta = s.price - before;
+
+      renderCards();
+      renderTicker();
+    }
+
+    function tick() {
+      // Natural drift and momentum decay
+      DRINKS.forEach((d, i) => {
+        const s = state[i];
+        s.momentum *= FRICTION;
+        const noise = (Math.random() - 0.5) * DRIFT;
+        const move = s.momentum + noise;
+        const before = s.price;
+        let p = s.price * (1 + move);
+        p = clampPrice(p, d.base);
+        p = roundTick(p);
+        s.price = p;
+        s.lastDelta = s.price - before;
+      });
+      renderCards();
+      renderTicker();
+    }
+
+    // Init
+    renderCards();
+    renderTicker();
+    setInterval(tick, 4000);
+  </script>
+</body>
+</html>
